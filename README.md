@@ -84,7 +84,7 @@ database password are not published anywhere in this repository.
 ## Example REST API requests
 
 Base URL: `https://lfzlxithtkpqsariqdev.supabase.co/rest/v1`
-Headers sent with every request: `apikey: <public anon key>` and `Content-Type: application/json`.
+Headers sent with every request: `apikey: <public key from config.json>` and `Content-Type: application/json`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -131,5 +131,5 @@ Then open http://localhost:8000/.
 
 ## Pull Requests
 
-- Statistics page added by my teammate to this repository: _link will be added after merge_
-- My statistics page in my teammate's repository: _link will be added after merge_
+- Statistics page added by my teammate (Sudenaz Çetinkaya, 79730) to this repository: https://github.com/vistula-team-project-79732/vistula-task-manager-extended/pull/1
+- My statistics page in my teammate's repository: https://github.com/naz79730/vistula-task-manager-extended/pull/1
