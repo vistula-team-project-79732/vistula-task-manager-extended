@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vistula Task Manager Extended</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Vistula Task Manager <span class="badge">Extended</span></h1>
+    <nav>
+      <a href="statistics.html">Statistics</a>
+      <a href="info.json" target="_blank" rel="noopener">info.json</a>
+    </nav>
+  </header>
+
+  <div id="message" class="message hidden" role="status"></div>
+
+  <main class="layout">
+    <!-- Left column: categories -->
+    <section class="card">
+      <h2>Categories</h2>
+      <ul id="category-list" class="category-list"></ul>
+      <form id="category-form" class="inline-form">
+        <input id="category-name" type="text" placeholder="New category name" required maxlength="50">
+        <button type="submit">Add category</button>
+      </form>
+    </section>
+
+    <!-- Right column: tasks -->
+    <section class="card wide">
+      <h2>New task</h2>
+      <form id="task-form" class="task-form">
+        <input id="task-title" type="text" placeholder="Title (required)" required maxlength="120">
+        <input id="task-description" type="text" placeholder="Description (optional)" maxlength="300">
+        <select id="task-category" required></select>
+        <button type="submit">Add task</button>
+      </form>
+
+      <h2>Tasks</h2>
+      <div class="filters">
+        <label>Category
+          <select id="filter-category">
+            <option value="all">All categories</option>
+          </select>
+        </label>
+        <label>Status
+          <select id="filter-status">
+            <option value="all">All</option>
+            <option value="false">Incomplete</option>
+            <option value="true">Completed</option>
+          </select>
+        </label>
+        <button id="clear-filters" type="button" class="secondary">Clear filters</button>
+      </div>
+
+      <p id="task-count" class="muted"></p>
+      <ul id="task-list" class="task-list"></ul>
+    </section>
+  </main>
+
+  <!-- Shows the last REST API requests, useful for the demonstration -->
+  <section class="card api-log">
+    <h2>Last REST API requests</h2>
+    <ol id="api-log"></ol>
+  </section>
+
+  <footer class="footer">
+    <span id="app-info"></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
