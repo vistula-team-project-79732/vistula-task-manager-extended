@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Statistics - Vistula Task Manager Extended</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .stats-page { max-width: 900px; margin: 20px auto; padding: 0 24px; display: grid; gap: 20px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .stat { background: #f3f5f9; border-radius: 8px; padding: 14px 16px; }
+    .stat-label { font-size: 0.85rem; color: #52606d; }
+    .stat-value { font-size: 1.8rem; font-weight: 700; color: #1d3557; margin-top: 4px; }
+    .progress { height: 10px; background: #e4e7eb; border-radius: 5px; overflow: hidden; margin-top: 12px; }
+    .progress-bar { height: 100%; width: 0; background: #2a9d8f; transition: width 0.3s; }
+    .category-table { width: 100%; border-collapse: collapse; }
+    .category-table th, .category-table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #eef1f4; }
+    .category-table td.number, .category-table th.number { text-align: right; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Task Statistics</h1>
+    <nav>
+      <a href="index.html">&larr; Back to Task Manager</a>
+    </nav>
+  </header>
+
+  <div id="message" class="message error hidden" role="alert"></div>
+
+  <main class="stats-page">
+    <section class="card">
+      <div class="toolbar">
+        <h2>Overview</h2>
+        <button id="refresh-button" type="button">Refresh Statistics</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="stat-label">Total tasks</div>
+          <div class="stat-value" id="total-tasks">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Completed tasks</div>
+          <div class="stat-value" id="completed-tasks">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Incomplete tasks</div>
+          <div class="stat-value" id="incomplete-tasks">-</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Completed (%)</div>
+          <div class="stat-value" id="completed-percent">-</div>
+        </div>
+      </div>
+      <div class="progress"><div class="progress-bar" id="progress-bar"></div></div>
+      <p class="muted" id="last-updated"></p>
+    </section>
+
+    <section class="card">
+      <h2>Tasks per category</h2>
+      <table class="category-table">
+        <thead>
+          <tr><th>Category</th><th class="number">Tasks</th></tr>
+        </thead>
+        <tbody id="category-stats"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Statistics page implemented by Sudenaz Çetinkaya, student ID: <strong>79730</strong>
+  </footer>
+
+  <script>
+    // Statistics are calculated in the browser from live data
+    // returned by the Supabase REST API. Nothing is hardcoded.
+
+    let SUPABASE_URL = '';
+    let SUPABASE_KEY = '';
+
+    // Reads the public Supabase settings from config.json.
+    async function loadConfig() {
+      const response = await fetch('config.json', { cache: 'no-store' });
+      if (!response.ok) throw new Error('config.json could not be loaded.');
+      const config = await response.json();
+      SUPABASE_URL = config.supabaseUrl.replace(/\/$/, '');
+      SUPABASE_KEY = config.supabaseAnonKey;
+    }
+
+    // Sends a GET request to the Supabase REST API and returns the JSON.
+    async function apiGet(path) {
+      const headers = { apikey: SUPABASE_KEY };
+      if (SUPABASE_KEY.startsWith('eyJ')) {
+        headers.Authorization = `Bearer ${SUPABASE_KEY}`; // legacy JWT anon key
+      }
+      const response = await fetch(`${SUPABASE_URL}/rest/v1${path}`, { headers, cache: 'no-store' });
+      if (!response.ok) throw new Error(`GET ${path} failed (${response.status})`);
+      return response.json();
+    }
+
+    // Loads tasks and categories, then calculates and shows the statistics.
+    async function loadStatistics() {
+      const button = document.getElementById('refresh-button');
+      const message = document.getElementById('message');
+      button.disabled = true;
+      button.textContent = 'Loading...';
+      message.classList.add('hidden');
+
+      try {
+        if (!SUPABASE_URL) await loadConfig();
+
+        // Two REST API requests, sent at the same time.
+        const [tasks, categories] = await Promise.all([
+          apiGet('/tasks?select=id,completed,category_id'),
+          apiGet('/categories?select=id,name&order=name.asc')
+        ]);
+
+        // 1. Totals
+        const total = tasks.length;
+        const completed = tasks.filter(task => task.completed).length;
+        const incomplete = total - completed;
+        const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        document.getElementById('total-tasks').textContent = total;
+        document.getElementById('completed-tasks').textContent = completed;
+        document.getElementById('incomplete-tasks').textContent = incomplete;
+        document.getElementById('completed-percent').textContent = `${percent}%`;
+        document.getElementById('progress-bar').style.width = `${percent}%`;
+
+        // 2. Tasks per category (categories with 0 tasks are shown too)
+        const counts = {};
+        categories.forEach(category => { counts[category.id] = 0; });
+        let withoutCategory = 0;
+        tasks.forEach(task => {
+          if (task.category_id in counts) {
+            counts[task.category_id]++;
+          } else {
+            withoutCategory++;
+          }
+        });
+
+        const tbody = document.getElementById('category-stats');
+        tbody.innerHTML = '';
+        categories.forEach(category => addCategoryRow(tbody, category.name, counts[category.id]));
+        if (withoutCategory > 0) addCategoryRow(tbody, 'No category', withoutCategory);
+
+        document.getElementById('last-updated').textContent =
+          `Last updated: ${new Date().toLocaleTimeString()}`;
+      } catch (error) {
+        console.error(error);
+        message.textContent = `Could not load statistics: ${error.message}`;
+        message.classList.remove('hidden');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Refresh Statistics';
+      }
+    }
+
+    // Adds one table row. textContent is used so names from the database
+    // are always shown as plain text and cannot inject HTML.
+    function addCategoryRow(tbody, name, count) {
+      const row = document.createElement('tr');
+      const nameCell = document.createElement('td');
+      nameCell.textContent = name;
+      const countCell = document.createElement('td');
+      countCell.className = 'number';
+      countCell.textContent = count;
+      row.append(nameCell, countCell);
+      tbody.appendChild(row);
+    }
+
+    document.getElementById('refresh-button').addEventListener('click', loadStatistics);
+    document.addEventListener('DOMContentLoaded', loadStatistics);
+  </script>
+</body>
+</html>
